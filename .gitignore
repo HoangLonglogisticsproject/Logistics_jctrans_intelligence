@@ -1,0 +1,26 @@
+# Specification-only phase — no runtime code yet.
+# Keep secrets, local env, editor state, and build artifacts out of the repo.
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Build / runtime artifacts (none expected during ARCH-0)
+/bin/
+/dist/
+*.exe
+*.log
+
+# Generated spec registry is committed intentionally (it is an authority index),
+# so it is NOT ignored here.
