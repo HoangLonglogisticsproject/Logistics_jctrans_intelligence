@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://automation.multiplatform.com/logistics.jctrans.intelligence/spec-manifest.schema.json",
+  "title": "JCtrans Spec Manifest",
+  "description": "Per-node manifest. SPEC_REGISTRY.json is generated from these; never hand-edit the registry.",
+  "type": "object",
+  "required": ["schema_version", "node", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "node": {
+      "type": "object",
+      "required": ["kind", "id", "title", "domain"],
+      "properties": {
+        "kind": { "enum": ["domain", "package"] },
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "title": { "type": "string" },
+        "domain": { "type": "string" },
+        "reuse_class": { "type": "string" },
+        "lifecycle": { "enum": ["proposed", "active", "superseded", "archived"] },
+        "implementation_state": { "enum": ["proposed", "partial", "backed", "not_applicable"] },
+        "dependency_ids": { "type": "array", "items": { "type": "string" } },
+        "adr_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "title", "type", "status", "authority", "lifecycle", "owner", "last_reviewed"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "path": { "type": "string", "pattern": "\\.md$" },
+          "title": { "type": "string" },
+          "type": { "enum": ["architecture", "behavior", "contract", "policy", "investigation", "roadmap", "reuse", "decision"] },
+          "status": { "enum": ["active", "draft", "unreviewed", "superseded", "archived"] },
+          "authority": { "enum": ["authoritative", "supporting", "historical"] },
+          "lifecycle": { "enum": ["draft", "active", "superseded", "archived"] },
+          "owner": { "type": "string" },
+          "last_reviewed": { "type": ["string", "null"] },
+          "layer": { "type": "string" },
+          "related_code": { "type": "array", "items": { "type": "string" } },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}
