@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "node": {
+    "kind": "package",
+    "id": "inquiry",
+    "title": "inquiry",
+    "domain": "jctrans-intelligence",
+    "reuse_class": "R1",
+    "lifecycle": "proposed",
+    "implementation_state": "proposed",
+    "dependency_ids": [
+      "freight",
+      "agent",
+      "platform-postgres"
+    ],
+    "adr_ids": [
+      "ADR-011"
+    ]
+  },
+  "entries": [
+    {
+      "id": "inquiry-readme",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/README.md",
+      "title": "inquiry \u2014 Readme",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "readme",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-responsibilities",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/RESPONSIBILITIES.md",
+      "title": "inquiry \u2014 Responsibilities",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "authoritative",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "responsibilities",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-contracts",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/CONTRACTS.md",
+      "title": "inquiry \u2014 Contracts",
+      "type": "contract",
+      "status": "draft",
+      "authority": "authoritative",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "contracts",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-data_ownership",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/DATA_OWNERSHIP.md",
+      "title": "inquiry \u2014 Data Ownership",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "authoritative",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "data_ownership",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-code_structure",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/CODE_STRUCTURE.md",
+      "title": "inquiry \u2014 Code Structure",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "code_structure",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-dependency_rules",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/DEPENDENCY_RULES.md",
+      "title": "inquiry \u2014 Dependency Rules",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "dependency_rules",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-test_strategy",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/TEST_STRATEGY.md",
+      "title": "inquiry \u2014 Test Strategy",
+      "type": "behavior",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "test_strategy",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-scale",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/SCALE_AND_EXTRACTION.md",
+      "title": "inquiry \u2014 Scale And Extraction",
+      "type": "architecture",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "scale",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "inquiry-open_questions",
+      "path": "specs/domains/jctrans-intelligence/packages/inquiry/OPEN_QUESTIONS.md",
+      "title": "inquiry \u2014 Open Questions",
+      "type": "investigation",
+      "status": "draft",
+      "authority": "supporting",
+      "lifecycle": "draft",
+      "owner": "unassigned",
+      "last_reviewed": "2026-07-22",
+      "layer": "open_questions",
+      "related_code": [
+        "internal/inquiry/"
+      ],
+      "notes": ""
+    }
+  ]
+}
