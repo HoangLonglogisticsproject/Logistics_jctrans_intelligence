@@ -17,16 +17,18 @@ Only versioned APIs and events cross a service boundary.
 
 ## Target topology
 
-```
+```text
 Automation_control_center
-  → Tenant, Workspace, RBAC, Campaign, DirectiveRevision, CrawlPlan, CrawlRun (source of truth)
+  → owns Tenant, Workspace, RBAC, Campaign, DirectiveRevision, CrawlPlan, CrawlRun (source of truth)
+  → provides CrawlRunRef + RunFence
 
 Automation_browser_connector
   → shared browser runtime + platform adapters:
     browser sessions, readiness, DOM/network understanding, navigation,
     pagination, virtual scrolling, throttling, heartbeat, progress,
     cancellation, JCtrans collection adapters
-  → emits SourceEvidence + CrawlRun events
+  → consumes CrawlRunRef + RunFence
+  → emits SourceEvidence
 
 Logistics_jctrans_intelligence  (THIS repo)
   → JCtrans domain intelligence + outreach lifecycle:
@@ -38,9 +40,10 @@ Automation_retrieval_platform
   → embeddings, vector indexing, semantic retrieval (SemanticSearch contract)
 ```
 
-Data flow: Control Center compiles intent → DirectiveRevision → CrawlPlan;
-Browser Connector runs fenced CrawlRuns and emits SourceEvidence; **this
-service** consumes evidence and runs the intelligence pipeline; it calls
+Data flow: Control Center compiles intent → DirectiveRevision → CrawlPlan and
+provides CrawlRunRef + RunFence; Browser Connector consumes CrawlRunRef + RunFence
+and emits SourceEvidence; **this service** consumes SourceEvidence and runs the
+intelligence pipeline; it calls
 Retrieval for semantic similarity, the email provider for sends, and Sales CRM
 for handover; outcomes flow back to calibrate fit/qualification.
 
@@ -51,7 +54,7 @@ as separate services. During transition, this repo bridges to THG_tool
 capabilities through **explicit R4 anti-corruption adapters** — never source
 imports:
 
-```
+```text
 THG_tool (legacy Facebook Sales Intelligence runtime)
   → temporary campaign/run + connector capabilities
   → R4 adapters (integrations/browserconnector, platform/tenantcontext)

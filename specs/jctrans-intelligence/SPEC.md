@@ -25,7 +25,7 @@ what will be built.
 Turn CEO campaign intent into qualified freight-forwarding leads for Oversea
 Sales, by processing evidence emitted from JCtrans surfaces:
 
-```
+```text
 CEO campaign intent
  → compiled into an immutable DirectiveRevision (Control Center)
  → CrawlPlan + fenced CrawlRun dispatched by the shared crawler (external)

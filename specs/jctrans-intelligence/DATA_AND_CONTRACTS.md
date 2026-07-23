@@ -73,11 +73,17 @@ not auto-replayed. `NeedsHumanReview`/checkpoints are terminal, not retried.
 
 ## Contract catalog (transport-neutral, v1)
 
-Every contract carries the correlation set (`org_id`, `workspace_id`,
-`campaign_id`, `directive_revision`, `crawl_run_id`, `rubric_version` where
-applicable) + `trace_id`, an idempotency key, and follows additive-compatible
-versioning (breaking change → new major + migration window). Wrong-tenant or
-required-field-missing payloads are rejected, not partially processed.
+Every cross-service contract carries `trace_id` and the correlation/tenant
+fields applicable to that contract (from `org_id`, `workspace_id`, `campaign_id`,
+`directive_revision`, `crawl_run_id`, `rubric_version`) — not every correlation
+field is required on every contract. Retryable commands and events carry an
+idempotency key **where their operation requires deduplication** (see the
+Idempotency-key column below); context/value contracts such as `TenantContext`
+and `ServiceEntitlement` do not automatically require one, and
+`SemanticSearchRequest/Result` require one only if a specific operation contract
+defines that need. Contracts follow additive-compatible versioning (breaking
+change → new major + migration window). Wrong-tenant or required-field-missing
+payloads are rejected, not partially processed.
 
 | Contract | Dir | Producer → Consumer | Idempotency key | PII |
 |---|---|---|---|---|

@@ -20,7 +20,7 @@ crawler are already external — not extractions.
 
 ## Proposed tree (illustrative — do not create in ARCH-0)
 
-```
+```text
 internal/
   campaigncontext/  sourceevidence/  agent/  inquiry/  freight/
   discovery/        risk/            agentfit/

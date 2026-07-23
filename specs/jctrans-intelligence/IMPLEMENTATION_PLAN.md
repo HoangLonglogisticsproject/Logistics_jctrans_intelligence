@@ -16,7 +16,7 @@ tenant/roles, campaign/directive, run/fence), **CONN-1**
 (Automation_retrieval_platform — semantic retrieval). Until each lands, an R4
 adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 
-### BOOT-1 — Foundation
+## BOOT-1 — Foundation
 - **Scope:** api/worker/migrate binaries, config, health, observability, Postgres pool + migration runner, TenantContext/TenantScope, CI.
 - **Packages:** platform/{tenantcontext, postgres, observability}.
 - **Prereq contracts:** TenantContext, ServiceHealthProjection.
@@ -25,7 +25,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** any business logic, browser code, vectors.
 - **Done when:** a request flows api→worker→Postgres with tenant scope enforced structurally; RLS policy present as defense-in-depth.
 
-### CORE-1 — Domain primitives
+## CORE-1 — Domain primitives
 - **Scope:** CampaignContext projection, Freight, Agent, Inquiry.
 - **Packages:** campaigncontext, freight, agent, inquiry.
 - **Prereq contracts:** CampaignContext, DirectiveExecutionRequest.
@@ -34,7 +34,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** evidence intake, scoring, outreach.
 - **Done when:** a CampaignContext revision persists immutably with the correlation set; freight/agent/inquiry primitives pass invariant tests.
 
-### EVID-1 — Source evidence + local event delivery
+## EVID-1 — Source evidence + local event delivery
 - **Scope:** SourceEvidence contract, idempotent acceptance, immutable persistence, and local transactional event delivery.
 - **Packages:** sourceevidence, platform/idempotency, platform/eventdelivery.
 - **Prereq contracts:** SourceEvidence, SourceEvidenceAccepted, DomainEventEnvelope v1.
@@ -43,7 +43,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** discovery, scoring; retry/backoff or run lifecycle inside `platform/idempotency`.
 - **Done when:** evidence is accepted idempotently and stored immutably with correlation, and domain events deliver transactionally.
 
-### DISC-1 — Discovery
+## DISC-1 — Discovery
 - **Scope:** evidence normalization, Agent cleaning, deduplication, Agent/Inquiry persistence.
 - **Packages:** discovery, normalization/{companydirectory, inquiryboard}.
 - **Prereq contracts:** SourceEvidenceAccepted.
@@ -52,7 +52,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** fit, outreach, any browser selector.
 - **Done when:** accepted evidence yields clean canonical Agents + Inquiries with cleaning records.
 
-### FIT-1 — Risk + Fit
+## FIT-1 — Risk + Fit
 - **Scope:** Risk Member interpretation, retrieval integration, Agent Fit.
 - **Packages:** risk, normalization/riskmemberlist, agentfit, integrations/retrieval.
 - **Prereq contracts:** SemanticSearchRequest/Result, AgentFitAssessed.
@@ -61,7 +61,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** qualification verdict, outreach send, local vector table.
 - **Done when:** agents are ranked with evidence + policy version, using external retrieval.
 
-### OUTR-1 — Outreach
+## OUTR-1 — Outreach
 - **Scope:** Outreach policy + sequence, email-provider integration.
 - **Packages:** outreach, integrations/emailprovider.
 - **Prereq contracts:** OutreachRequested.
@@ -70,7 +70,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** engagement tracking, embedding a provider.
 - **Done when:** an approved sequenced send is requested via the provider port.
 
-### ENG-1 — Engagement
+## ENG-1 — Engagement
 - **Scope:** delivery/open/reply/bounce/opt-out/follow-up.
 - **Packages:** engagement.
 - **Prereq contracts:** OutreachDeliveryUpdated, EngagementRecorded.
@@ -79,7 +79,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** the qualification decision; naming this `inbox`.
 - **Done when:** engagement state + follow-up timers are driven by provider callbacks.
 
-### QUAL-1 — Qualification + Lead
+## QUAL-1 — Qualification + Lead
 - **Scope:** Qualification, Qualified Lead, human review.
 - **Packages:** qualification, qualifiedlead.
 - **Prereq contracts:** QualificationDecided, QualifiedLeadCreated.
@@ -88,7 +88,7 @@ adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
 - **Forbidden:** CRM writes.
 - **Done when:** engaged agents receive a versioned decision and Qualified ones become leads.
 
-### HAND-1 — Handover + outcome
+## HAND-1 — Handover + outcome
 - **Scope:** the Sales Handover capability only — batch export, Control Center projection, Sales acknowledgement + outcome projection.
 - **Packages:** handover, integrations/salescrm (uses `platform/eventdelivery` delivered in EVID-1).
 - **Prereq contracts:** SalesHandoverRequested/Acknowledged, SalesOutcomeRecorded.

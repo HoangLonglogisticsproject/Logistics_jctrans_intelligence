@@ -6,7 +6,7 @@ re-litigated.
 | # | Question | Owner | Blocker? | Needed for | Evidence needed |
 |---|---|---|---|---|---|
 | RQ-1 | Does platform identity supply `workspace_id`, or only `org_id` today? (THG is org_id-only.) | Platform identity | **yes** | tenantcontext schema; retire R4 tenant adapter | TenantContext v1 contract |
-| RQ-2 | Will `Automation_browser_connector` exist as a service, and on what timeline? | Platform architecture | **yes** | HAND-1 connector cutover; retire R4 crawler bridge | connector repo + contract commitment |
+| RQ-2 | Will `Automation_browser_connector` exist as a service, and on what timeline? | Platform architecture | **yes** | CONN-1 connector cutover; retire R4 crawler bridge | connector repo + contract commitment |
 | RQ-3 | Is the retrieval platform deployed externally, or must this team stand it up? | Retrieval owner | no | FIT-1 | retrieval deployment decision |
 | RQ-4 | JCtrans surface access — API or DOM-only (extension-scraped)? | Product / connector | no | normalization/* + SourceEvidence shape | JCtrans surface audit |
 | RQ-8 | Email provider identity + callback capabilities (open/reply/bounce)? | This team | no | OUTR-1 / ENG-1 | provider selection |
