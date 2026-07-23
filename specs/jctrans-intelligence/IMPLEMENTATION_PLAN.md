@@ -9,11 +9,18 @@ idempotency/concurrency tests, `org_id`+`workspace_id` tenant-isolation tests,
 and failure tests (real Postgres for repository tests). Migrations are
 forward-only, owned only here, never copied from THG_tool.
 
+**External milestones** gate R3 consumption and R4 retirement but are delivered
+in other repositories, not here: **CONTROL-1** (Automation_control_center —
+tenant/roles, campaign/directive, run/fence), **CONN-1**
+(Automation_browser_connector — collection + evidence emission), **RETR-1**
+(Automation_retrieval_platform — semantic retrieval). Until each lands, an R4
+adapter or a degraded path bridges the gap (see REUSE_CATALOG.csv).
+
 ### BOOT-1 — Foundation
 - **Scope:** api/worker/migrate binaries, config, health, observability, Postgres pool + migration runner, TenantContext/TenantScope, CI.
 - **Packages:** platform/{tenantcontext, postgres, observability}.
 - **Prereq contracts:** TenantContext, ServiceHealthProjection.
-- **Reuse:** R2 dialect helpers; R1 migrator-runner design, RBAC roles, events taxonomy, WithRetry; R4 org_id-only tenant adapter.
+- **Reuse:** R2 dialect helpers (ELIGIBLE_BUT_DEFERRED — adopt only if a real need appears; Postgres-only); R1 migrator-runner design + events taxonomy; **R3 platform roles/entitlement consumed from Automation_control_center** via TenantContext + ServiceEntitlement (external CONTROL-1 — do not reimplement roles); R4 org_id-only tenant adapter.
 - **Acceptance:** migrate runs once under advisory lock; TenantScope refuses unscoped tenant queries; health reports dependency readiness; CI green.
 - **Forbidden:** any business logic, browser code, vectors.
 - **Done when:** a request flows api→worker→Postgres with tenant scope enforced structurally; RLS policy present as defense-in-depth.
@@ -27,21 +34,21 @@ forward-only, owned only here, never copied from THG_tool.
 - **Forbidden:** evidence intake, scoring, outreach.
 - **Done when:** a CampaignContext revision persists immutably with the correlation set; freight/agent/inquiry primitives pass invariant tests.
 
-### EVID-1 — Source evidence
-- **Scope:** SourceEvidence contract, idempotent acceptance, immutable persistence.
-- **Packages:** sourceevidence, platform/idempotency.
-- **Prereq contracts:** SourceEvidence, SourceEvidenceAccepted.
-- **Reuse:** R1 ApplyRunResult fenced-apply/replay design; R1 DedupHash (with new focused test → may earn R2).
-- **Acceptance:** duplicate evidence → AlreadyAccepted; append-only; replay classification correct; cross-tenant isolation.
-- **Forbidden:** discovery, scoring.
-- **Done when:** evidence is accepted idempotently and stored immutably with correlation.
+### EVID-1 — Source evidence + local event delivery
+- **Scope:** SourceEvidence contract, idempotent acceptance, immutable persistence, and local transactional event delivery.
+- **Packages:** sourceevidence, platform/idempotency, platform/eventdelivery.
+- **Prereq contracts:** SourceEvidence, SourceEvidenceAccepted, DomainEventEnvelope v1.
+- **Reuse:** R1 ApplyRunResult exact-replay/conflicting-replay classification → the `sourceevidence` acceptance workflow (not `platform/idempotency`); R1 DedupHash → `platform/idempotency` (payload hashing, with a new focused test); R1 `DomainEventEnvelope v1` + retry/backoff → `platform/eventdelivery` (envelope structure only, no FB EventTypes).
+- **Acceptance:** duplicate evidence → AlreadyAccepted; append-only; exact-replay vs conflicting-replay classified correctly; outbox relays after commit; cross-tenant isolation.
+- **Forbidden:** discovery, scoring; retry/backoff or run lifecycle inside `platform/idempotency`.
+- **Done when:** evidence is accepted idempotently and stored immutably with correlation, and domain events deliver transactionally.
 
 ### DISC-1 — Discovery
 - **Scope:** evidence normalization, Agent cleaning, deduplication, Agent/Inquiry persistence.
 - **Packages:** discovery, normalization/{companydirectory, inquiryboard}.
 - **Prereq contracts:** SourceEvidenceAccepted.
-- **Reuse:** R2 leadDedupKey; R1 ingest ordering, filter design (with focused test).
-- **Acceptance:** dedup fallback ordering (parity test); rejections/merges record typed reasons; replayable from evidence; never crawls.
+- **Reuse:** R1 leadDedupKey (re-keyed to member/evidence identity, focused test); R1 ingest ordering; R1 filter **structural/parse/duplicate gates only** (business-fit gates belong to `agentfit` in FIT-1; no generic filter service).
+- **Acceptance:** dedup identity + fallback ordering (focused test); rejections/merges record typed reasons; replayable from evidence; never crawls.
 - **Forbidden:** fit, outreach, any browser selector.
 - **Done when:** accepted evidence yields clean canonical Agents + Inquiries with cleaning records.
 
@@ -49,7 +56,7 @@ forward-only, owned only here, never copied from THG_tool.
 - **Scope:** Risk Member interpretation, retrieval integration, Agent Fit.
 - **Packages:** risk, normalization/riskmemberlist, agentfit, integrations/retrieval.
 - **Prereq contracts:** SemanticSearchRequest/Result, AgentFitAssessed.
-- **Reuse:** R1 scorer weights; R3 retrieval engine.
+- **Reuse:** R1 scorer weights; R1 filter **business-fit gates** (country/lane/cargo/campaign) → `agentfit`; R3 retrieval consumed from Automation_retrieval_platform (external RETR-1; degrade to non-semantic fit until available).
 - **Acceptance:** fit never creates a lead; risk match is an input not a verdict; retrieval-down → degrade to non-semantic fit; tenant-first search.
 - **Forbidden:** qualification verdict, outreach send, local vector table.
 - **Done when:** agents are ranked with evidence + policy version, using external retrieval.
@@ -82,10 +89,10 @@ forward-only, owned only here, never copied from THG_tool.
 - **Done when:** engaged agents receive a versioned decision and Qualified ones become leads.
 
 ### HAND-1 — Handover + outcome
-- **Scope:** Sales Handover, Control Center projection, Sales acknowledgement + outcome projection.
-- **Packages:** handover, integrations/salescrm, platform/eventdelivery.
+- **Scope:** the Sales Handover capability only — batch export, Control Center projection, Sales acknowledgement + outcome projection.
+- **Packages:** handover, integrations/salescrm (uses `platform/eventdelivery` delivered in EVID-1).
 - **Prereq contracts:** SalesHandoverRequested/Acknowledged, SalesOutcomeRecorded.
-- **Reuse:** greenfield + R3 event envelope shape + R1 relay; **retire the R4 legacy crawler bridge** as the connector cutover lands.
+- **Reuse:** greenfield (no THG source owns handover). Retirement of the R4 legacy crawler bridge is gated by the external CONN-1 milestone, not by HAND-1.
 - **Acceptance:** batch immutable; ack gates outcome; outcome projection tolerates late/missing; calibration via policy version, not import; CRM down → batch pending.
 - **Forbidden:** owning the CRM/Booking source of truth.
 - **Done when:** Qualified Leads are handed over with campaign notes, acknowledged, and outcomes projected back to calibrate fit/qualification.

@@ -25,14 +25,14 @@ pure code · R3 consume as platform service · R4 temporary adapter.
 
 ### sourceevidence
 - **Meaning:** immutable evidence emitted by a JCtrans surface adapter, idempotently accepted.
-- **Owns:** evidence rows (surface, identity, captured time, payload hash, adapter version, correlation, payload), acceptance receipt.
-- **Does not own:** canonical Agent/Inquiry, fit, qualification.
-- **Invariant:** append-only + idempotent acceptance by payload_hash + source_identity; corrections are new rows.
+- **Owns:** evidence rows (surface, identity, captured time, payload hash, adapter version, correlation, payload), acceptance receipt, exact-replay/conflicting-replay acceptance classification.
+- **Does not own:** canonical Agent/Inquiry, fit, qualification, run/fence lifecycle.
+- **Invariant:** append-only + idempotent acceptance by payload_hash + source_identity; corrections are new rows; replay is classified (exact-replay vs conflicting-replay), the command-owning package's job — not `platform/idempotency`.
 - **In→Out:** SourceEvidence → SourceEvidenceAccepted + receipt.
 - **Commands/Queries:** AcceptEvidence / GetEvidence, ListEvidenceForRun.
 - **Allowed:** platform/idempotency, platform/postgres, platform/tenantcontext, campaigncontext(read). **Forbidden:** agent, inquiry, agentfit, browser/DOM types.
 - **Boundary:** per-evidence accept; duplicate hash → AlreadyAccepted.
-- **Phase:** EVID-1. **Reuse:** R1 idempotent-apply design; R2 dedup hash helper only if a focused test is added.
+- **Phase:** EVID-1. **Reuse:** R1 exact-replay/conflicting-replay acceptance-classification design (from `ApplyRunResult`); payload hashing lives in `platform/idempotency`.
 
 ### agent
 - **Meaning:** canonical JCtrans freight-forwarding company/member.
@@ -76,7 +76,7 @@ pure code · R3 consume as platform service · R4 temporary adapter.
 - **Commands/Queries:** DiscoverFromEvidence / GetCleaningRecord.
 - **Allowed:** sourceevidence(read), agent, inquiry, freight, normalization/*, campaigncontext(read), platform/*. **Forbidden:** agentfit, outreach, browser/DOM types.
 - **Boundary:** per-batch; dedup idempotent.
-- **Phase:** DISC-1. **Reuse:** R1 ingest ordering; R2 leadDedupKey (proven, tested); R1 filter design.
+- **Phase:** DISC-1. **Reuse:** R1 ingest ordering; R1 leadDedupKey (re-keyed to JCtrans member/evidence identity — not reusable unchanged, downgraded from R2); R1 filter **structural/parse/duplicate gates only** (business-fit gates belong to `agentfit`).
 
 ### risk
 - **Meaning:** Risk Member observations and Agent-to-risk match decisions.
@@ -98,7 +98,7 @@ pure code · R3 consume as platform service · R4 temporary adapter.
 - **Commands/Queries:** AssessFit / GetFit.
 - **Allowed:** agent(read), inquiry(read), risk(read), freight, integrations/retrieval, platform/*. **Forbidden:** qualification, outreach, pgvector.
 - **Boundary:** per-assessment; idempotent by policy version; recomputable.
-- **Phase:** FIT-1. **Reuse:** R1 (scorer weights/threshold model).
+- **Phase:** FIT-1. **Reuse:** R1 scorer weights/threshold model; R1 filter **business-fit gates** (country/lane/cargo/campaign) — the fit half of the split `filter.Evaluate`.
 
 ### outreach
 - **Meaning:** approved, versioned message sends to selected Agents.
@@ -175,8 +175,8 @@ owned by `freight`.
 Own **no** business invariant; implement ports owned by business/platform
 packages; talk to external services via versioned contracts.
 
-- **integrations/controlcenter** — CampaignContext / DirectiveExecutionRequest inbound. R3.
-- **integrations/browserconnector** — consume CrawlRun refs + emitted SourceEvidence; hosts the temporary R4 legacy-crawler bridge. R3 (target) / R4 (transition).
+- **integrations/controlcenter** — CampaignContext, DirectiveExecutionRequest, CrawlPlan, **CrawlRunRef, RunFence**, TenantContext, ServiceEntitlement inbound (Control Center is the source of truth for tenant/roles and run/fence). R3.
+- **integrations/browserconnector** — consume emitted **SourceEvidence** + connector pull/heartbeat + account-safety readiness from the Browser Connector; hosts the temporary R4 legacy-crawler bridge. Run/fence comes from Control Center via `integrations/controlcenter`, not here. R3 (target) / R4 (transition).
 - **integrations/retrieval** — SemanticSearchRequest/Result, DocumentUpsert to the external retrieval platform. R3.
 - **integrations/emailprovider** — outreach send + delivery callbacks. R3 (provider); sequence engine is greenfield in `outreach`.
 - **integrations/salescrm** — handover export + outcome/ack. R3.
@@ -185,16 +185,18 @@ packages; talk to external services via versioned contracts.
 
 Domain-neutral; each with a proven neutral owner (no helper soup).
 
-- **platform/tenantcontext** — TenantContext + typed TenantScope (`org_id` + `workspace_id`); entitlement check. Hosts the R4 org_id-only legacy adapter. Reuse: R1 (roles) + R4.
-- **platform/postgres** — pool, dialect helpers, migration runner. Reuse: **R2** dialect helpers (tested); R1 migrator-runner design.
-- **platform/idempotency** — idempotency keys, payload hashing, consumer receipts; carries the R1 fenced-apply/replay-classification design lesson from `ApplyRunResult`. Reuse: R1 (+ R2 a hash helper only with a focused test).
-- **platform/eventdelivery** — transactional event records, delivery, retry, dedup, dead-letter. **Not** `outbox`/`inbox`; business Reply belongs to `engagement`. Reuse: R3 envelope shape + R1 relay (source is a types-only scaffold).
+- **platform/tenantcontext** — TenantContext + typed TenantScope (`org_id` + `workspace_id`); entitlement check. Hosts the R4 org_id-only legacy adapter. Reuse: **R3** roles/entitlement consumed from Automation_control_center via TenantContext + ServiceEntitlement (JCtrans does not reimplement roles) + R4 org_id-only adapter.
+- **platform/postgres** — pool, dialect helpers (adopt only if needed), migration runner. Reuse: **R2** dialect helpers (tested, **ELIGIBLE_BUT_DEFERRED** — Postgres-only may not need them); R1 migrator-runner design.
+- **platform/idempotency** — idempotency keys, payload hashing, consumer receipts **only**. Does **not** own retry/backoff (→ `platform/eventdelivery`), run lifecycle (→ external Control Plane), or business replay classification (→ the command-owning package, e.g. `sourceevidence`). Reuse: R1 `DedupHash` payload hashing (with a focused test).
+- **platform/eventdelivery** — transactional event records, delivery, **retry/backoff**, dedup, dead-letter. **Not** `outbox`/`inbox`; business Reply belongs to `engagement`. Reuse: **R1** — local transactional delivery; adopt the envelope/status structure as `DomainEventEnvelope v1` (no FB EventTypes) + retry + relay.
 - **platform/observability** — structured logging/tracing fields, metrics (`jctrans_*`, never `thg_*`), health projection. Reuse: R1 (taxonomy pattern).
 
 > There is deliberately **no** `platform/jobruntime` package. Durable run/fence
-> is an external Control-Plane capability consumed as `CrawlRunRef` (R3); its
-> transaction/invariant design informs `platform/idempotency` (R1). See
-> THG_TOOL_REUSE.md.
+> is an external Control-Plane capability **owned by Automation_control_center**,
+> consumed as `CrawlRunRef`/`RunFence` via `integrations/controlcenter` (R3). Its
+> local exact-replay/conflicting-replay design informs the `sourceevidence`
+> acceptance workflow (R1) — **not** `platform/idempotency`, which owns only
+> keys/hashing/receipts. See THG_TOOL_REUSE.md.
 
 ## Rejected / merged proposals
 

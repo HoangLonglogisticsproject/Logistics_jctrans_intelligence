@@ -9,79 +9,120 @@ Full table: [REUSE_CATALOG.csv](REUSE_CATALOG.csv).
 | Class | Meaning | Proof |
 |---|---|---|
 | R0 | Do not reuse | — |
-| R1 | Reuse the design/invariant; reimplement | named source concept + why rewrite |
-| R2 | Reuse proven **stateless** pure code | source path+symbol, small dep closure, **focused test**, neutral owner |
-| R3 | Consume as a platform service / stable contract | a semantic contract |
-| R4 | Temporary compatibility adapter | owner + test + rollback + exit condition + cutover phase |
+| R1 | Reuse the design/invariant; reimplement locally | named source concept + why rewrite |
+| R2 | Reuse proven **stateless** pure code, unchanged | source path+symbol, small dep closure, **focused test**, unchanged semantics |
+| R3 | Consume as an external platform service / stable contract | external future owner + a semantic contract |
+| R4 | Temporary compatibility adapter | owner + test + rollback + deletion condition + cutover milestone |
 
-No vague labels (`shared`, `common`, "70% reused"). No prior reuse percentage is
-a target.
+## Disposition vocabulary (standardized)
+
+`KEEP_LEGACY` · `REIMPLEMENT_LOCAL` · `COPY_PURE_CODE` · `ELIGIBLE_BUT_DEFERRED`
+· `CONSUME_PLATFORM_SERVICE` · `TEMPORARY_R4_ADAPTER` · `FORBIDDEN_REUSE`.
+
+The CSV separates **`future_owner_repo`** (the final owner of the capability)
+from **`local_target_package`** (the package in
+`Logistics_jctrans_intelligence` that implements, consumes, or adapts it).
 
 ## The R2 correction
 
-**`ApplyRunResult` and durable run transactions are NOT R2.** They are stateful
-PostgreSQL run-lifecycle operations, not reusable pure code. Reclassified:
+**`ApplyRunResult` and durable run transactions are NOT R2** — they are stateful
+PostgreSQL run-lifecycle operations, not reusable pure code. Split into two
+distinct items:
 
-- **ApplyRunResult transaction + fence/run semantics → R1** (design/invariant):
-  the fenced idempotent apply and replay classification
-  (Applied/AlreadyApplied/StaleRejected/ConflictingReplay) inform
-  `platform/idempotency` and `sourceevidence` acceptance.
-- **Global durable run/fence capability → R3**: consumed as `CrawlRunRef` /
-  `RunFence` from the future Automation Control Plane / Browser Connector. Not a
-  local package (there is no `platform/jobruntime`).
+- **Local exact-replay / conflicting-replay classification → R1**, reimplemented
+  in the **SourceEvidence acceptance workflow (EVID-1)** — the command-owning
+  package, **not** `platform/idempotency`.
+- **Global durable run/fence capability → R3**, `future_owner_repo` =
+  **Automation_control_center** (source of truth for CrawlPlan/CrawlRun),
+  consumed through **`integrations/controlcenter`** via `CrawlRunRef` / `RunFence`
+  at the external **CONTROL-1** milestone. No local package owns run/fence state.
 
-**R2 is restricted to individually proven stateless helpers with dependency +
-test evidence.** After re-audit, only two candidates qualify:
+**R2 is restricted to individually proven stateless helpers whose semantics are
+reusable unchanged, with a focused source test.** After re-audit, exactly one
+candidate qualifies, and it is deferred:
 
-| R2 candidate | Source path + symbol | Test | Target |
-|---|---|---|---|
-| URL-first dedup identity | `internal/store/leads/dedup_key.go` · `leadDedupKey` | `dedup_key_test.go` (focused) | `discovery` |
-| SQL dialect helpers | `internal/store/dbutil/dialect{,_sqlite,_postgres}.go` · `Rebind`/`InsertReturningID`/`NowExpr` | `dialect_test.go` (focused) | `platform/postgres` |
+| R2 candidate | Source path + symbol | Test | Disposition | Local target |
+|---|---|---|---|---|
+| SQL dialect helpers | `internal/store/dbutil/dialect{,_sqlite,_postgres}.go` · `Rebind`/`InsertReturningID`/`NowExpr` | `dialect_test.go` (focused) | **ELIGIBLE_BUT_DEFERRED** | `platform/postgres` |
 
-Everything else previously marked R2 is **downgraded to R1** for lacking a
-focused source test or holding runtime/durable state: `dbutil.DedupHash` (no
-test), `filter.Evaluate` (indirect test only), `runtime.WithRetry` (indirect),
-`internal/auth` primitives (no test in dir), the `migrator` runner (stateful),
-`logstream` (in-memory stateful). Each may become R2 later **only** by adding a
-focused parity test at realization.
+`ELIGIBLE_BUT_DEFERRED`: the helpers are pure and reusable unchanged, but a
+Postgres-only service may not need a dialect/multi-dialect abstraction at all —
+adopt only if **BOOT-1** proves an actual need; do not preserve SQLite.
 
-## Corrected totals (see CSV)
+**`leadDedupKey` is downgraded R2 → R1**: its identity semantics change (URL-first
+→ JCtrans member/evidence identity), so the algorithm is not reusable unchanged —
+reimplement in `discovery` with a focused test.
 
-**R2 = 2 · R1 = 12 · R3 = 5 · R4 = 2 · R0 = 6** (27 rows).
+Other former-R2 items remain **R1** (no focused test or stateful): `DedupHash`,
+`WithRetry`, `migrator` runner. `filter.Evaluate` and the event envelope changed
+class — see below.
+
+## Anti-dumping-ground rule for `platform/idempotency`
+
+`platform/idempotency` owns **only** idempotency keys, payload hashing, and
+consumer receipts. It does **not** own: retry/backoff (→ `platform/eventdelivery`,
+the delivery mechanism), durable run lifecycle (→ external Control Plane, R3), or
+business replay classification (→ the command-owning package, e.g.
+`sourceevidence` acceptance).
+
+## Other reclassifications
+
+- **`internal/models` role model / `IsPlatformRole` → R3** (was R1):
+  `future_owner_repo` = Automation_control_center, consumed via
+  `platform/tenantcontext` through `TenantContext` + `ServiceEntitlement`
+  (CONTROL-1). JCtrans must not own or reimplement the platform role model.
+- **`filter.Evaluate` → split into two R1 items** (no generic six-stage filter
+  service): structural validity / parsing / duplicate gates → `discovery`
+  (DISC-1); campaign/country/lane/cargo/business-fit policy → `agentfit` (FIT-1).
+- **`internal/events/outbox` Envelope/Status → R1** (was R3): JCtrans implements
+  **local** transactional event delivery in `platform/eventdelivery` (EVID-1);
+  adopt only the envelope/status structure as **`DomainEventEnvelope v1`**; do
+  not import Facebook `EventType`s.
+- **`accountsafety` → R3** (was R1): a Browser Connector capability
+  (`future_owner_repo` = Automation_browser_connector), consumed as connector
+  readiness state (CONN-1); JCtrans neither owns nor implements account safety.
+
+## Corrected totals
+
+**R2 = 1 · R1 = 13 · R3 = 6 · R4 = 2 · R0 = 6** (28 rows).
 
 ## Reuse by mechanism (highlights)
 
-- **R1 design/invariant:** ApplyRunResult/fence design → `platform/idempotency`;
-  `DeriveLeadLifecycle` → `engagement`/`qualifiedlead`; `scoring/scorer`
-  weights → `agentfit`; ingest ordering + `filter.Evaluate` → `discovery`;
-  `leadoutreach/ports` hexagonal template → `outreach`; RBAC roles →
-  `platform/tenantcontext`; `runtime/events` taxonomy → `platform/observability`;
-  `migrator` runner design → `platform/postgres`.
-- **R3 contracts:** retrieval engine (external platform); connector
-  pull/heartbeat + adapter registry (Browser Connector); outbox envelope shape →
-  `platform/eventdelivery`; global run/fence → Control Plane.
-- **R4 adapters (transition, with exits):** legacy crawler bridge
-  (`integrations/browserconnector`, exit when Browser Connector ships native
-  contracts); org_id-only tenant adapter (`platform/tenantcontext`, exit when
+- **R1 (reimplement local):** ApplyRunResult exact-replay design →
+  `sourceevidence` (EVID-1); `DeriveLeadLifecycle` → `engagement`/`qualifiedlead`;
+  `scoring/scorer` → `agentfit`; ingest ordering + filter structural gates →
+  `discovery`; filter business-fit gates → `agentfit`; `leadDedupKey` →
+  `discovery`; `leadoutreach/ports` → `outreach`; `runtime/events` taxonomy →
+  `platform/observability`; `DedupHash` → `platform/idempotency`; `WithRetry` →
+  `platform/eventdelivery`; `migrator` runner → `platform/postgres`; outbox
+  envelope → `DomainEventEnvelope v1` in `platform/eventdelivery`.
+- **R3 (consume external):** durable run/fence → Control Center via
+  `integrations/controlcenter`; platform roles → Control Center via
+  `platform/tenantcontext`; retrieval → Retrieval Platform via
+  `integrations/retrieval` (FIT-1/RETR-1); connector transport + evidence
+  emission + account-safety readiness → Browser Connector via
+  `integrations/browserconnector` (CONN-1); adapter registry → Browser Connector.
+- **R4 (transition, with deletion conditions):** legacy crawler bridge
+  (`integrations/browserconnector`, delete when Browser Connector ships native
+  contracts); org_id-only tenant adapter (`platform/tenantcontext`, delete when
   platform supplies `workspace_id`).
-- **R0 (never reused):** `fburl`, `directpost`, `services/facebook`,
-  `ai/comment`, `identity` (fingerprint), `workspace` (docker), `execcontext`,
-  invite-only `mailer`, all FB migrations/selectors/EventTypes, and the
-  PROVISIONAL_NOT_MERGED M4A orchestrator.
+- **R0 (forbidden):** `fburl`/`directpost`/`services/facebook`/`ai/comment`;
+  `identity`/`workspace`; FB migrations; invite-only `mailer`; `execcontext`; and
+  the PROVISIONAL_NOT_MERGED M4A orchestrator.
+
+## Cutover milestones
+
+Local milestones: BOOT-1, CORE-1, EVID-1, DISC-1, FIT-1, OUTR-1, ENG-1, QUAL-1,
+HAND-1 (see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)). **External**
+milestones live in other repositories and gate R3 consumption / R4 retirement:
+**CONTROL-1** (Automation_control_center), **CONN-1**
+(Automation_browser_connector), **RETR-1** (Automation_retrieval_platform).
 
 ## Dependency cut (what must be severed on reuse)
 
-Drop the SQLite dialect (we are Postgres-only); drop `platform='facebook'`
-literals and `facebook_crawl_*` table names; drop FB `Input`/routing
-(`fburl`, `ValidateRouting`); redefine all event constants and metric names
-(`jctrans_*`, never `thg_*`); replace FB engagement signals with freight signals;
-never carry `fb_user_id`/`c_user` fields. Global-assumption cuts: SQLite runtime
-(→ Postgres-only), org_id-only tenancy (→ add `workspace_id`), hand-threaded
-`WHERE org_id=?` (→ typed `TenantScope` + RLS, see DATA_AND_CONTRACTS.md).
-
-## Parity requirement (R2 realization)
-
-Each retained R2 item ships with a re-authored focused parity test proving the
-behaviour it reuses (dedup fallback ordering; dialect `?`→`$N` rewrite +
-`RETURNING`). R2 without a passing parity test is downgraded to R1. No source is
-copied — items are re-authored in this repo.
+Drop the SQLite dialect (Postgres-only); drop `platform='facebook'` literals and
+`facebook_crawl_*` table names; drop FB `Input`/routing; redefine all event
+constants and metric names (`jctrans_*`, never `thg_*`); replace FB engagement
+signals with freight signals; never carry `fb_user_id`/`c_user`. Global cuts:
+SQLite runtime → Postgres-only; org_id-only tenancy → add `workspace_id`
+(structural `TenantScope`, see DATA_AND_CONTRACTS.md).
